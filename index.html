@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F5C400" />
+  <meta name="description" content="A private, offline-friendly income and expense ledger for everyday use." />
+  <title>Expense Tracker — your personal ledger</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <a class="skip-link" href="#dashboard">Skip to dashboard</a>
+
+  <div class="app-shell">
+    <header class="masthead" id="top">
+      <div class="masthead-brand">
+        <span class="rupee-seal" aria-hidden="true">₹</span>
+        <div>
+          <h1>Expense Tracker</h1>
+          <p>A private ledger for everyday money</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Main navigation">
+        <a href="#dashboard" data-nav="dashboard" aria-current="location">Dashboard</a>
+        <a href="#ledger" data-nav="ledger">Ledger</a>
+        <a href="#settings" data-nav="settings">Budget</a>
+      </nav>
+
+      <div class="masthead-actions" aria-label="App actions">
+        <button type="button" id="themeToggle" class="icon-action" aria-label="Switch to dark theme" title="Switch theme">☾</button>
+        <button type="button" id="backupBtn" class="text-action">Backup</button>
+        <button type="button" id="restoreBtn" class="text-action">Restore</button>
+        <input type="file" id="restoreFile" accept=".json,application/json" hidden />
+      </div>
+    </header>
+
+    <main>
+      <section class="dashboard" id="dashboard" aria-labelledby="dashboardTitle">
+        <div class="dashboard-head">
+          <h2 id="dashboardTitle">Dashboard</h2>
+          <label class="period-label" for="chartPeriod">Period
+            <select id="chartPeriod" class="select-small">
+              <option value="month">This month</option>
+              <option value="all">All time</option>
+            </select>
+          </label>
+        </div>
+
+        <dl class="summary-strip">
+          <div class="summary-cell">
+            <dt>Income</dt>
+            <dd class="money" id="totalIncome">₹0.00</dd>
+          </div>
+          <div class="summary-cell">
+            <dt>Expenses</dt>
+            <dd class="money" id="totalExpense">₹0.00</dd>
+          </div>
+          <div class="summary-cell">
+            <dt>Balance</dt>
+            <dd class="money" id="totalBalance">₹0.00</dd>
+          </div>
+          <div class="summary-cell">
+            <dt>Top expense type</dt>
+            <dd id="topCategory">—</dd>
+          </div>
+        </dl>
+
+        <div class="charts-grid">
+          <article class="chart-card" aria-labelledby="expenseChartTitle">
+            <h3 id="expenseChartTitle">Expense types</h3>
+            <div class="chart-body">
+              <div id="expenseDonut" class="donut-wrap"></div>
+              <ul id="expenseLegend" class="chart-legend"></ul>
+            </div>
+            <p id="expenseChartEmpty" class="empty-state-small" hidden>No expenses for this period.</p>
+          </article>
+
+          <article class="chart-card" aria-labelledby="incomeChartTitle">
+            <h3 id="incomeChartTitle">Income</h3>
+            <div class="chart-body">
+              <div id="incomeDonut" class="donut-wrap"></div>
+              <ul id="incomeLegend" class="chart-legend"></ul>
+            </div>
+            <p id="incomeChartEmpty" class="empty-state-small" hidden>No income for this period.</p>
+          </article>
+        </div>
+
+        <div class="dashboard-budget">
+          <p class="budget-status" id="budgetStatus">Set a monthly limit to keep track.</p>
+          <div class="progress-track" id="budgetProgress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill" id="budgetBar"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="ledger-panel" id="ledger" aria-labelledby="listTitle">
+        <div class="section-head ledger-head">
+          <h2 id="listTitle">Your ledger</h2>
+          <div class="filters" aria-label="Filter entries">
+            <select id="filterMonth" aria-label="Filter by month">
+              <option value="all">All months</option>
+            </select>
+            <select id="filterType" aria-label="Filter by transaction type">
+              <option value="all">Income and expenses</option>
+              <option value="expense">Expenses only</option>
+              <option value="income">Income only</option>
+            </select>
+            <select id="filterCategory" aria-label="Filter by category">
+              <option value="all">All categories</option>
+            </select>
+            <input type="search" id="filterSearch" placeholder="Search notes" aria-label="Search notes" />
+          </div>
+        </div>
+
+        <div class="ledger-columns" aria-hidden="true">
+          <span>No.</span>
+          <span>Date</span>
+          <span>Description</span>
+          <span class="align-right">Amount</span>
+        </div>
+
+        <ol id="expenseList" class="ledger-rows" aria-live="polite"></ol>
+        <p id="emptyState" class="empty-state" hidden>No entries yet. Tap the + button to record one.</p>
+
+        <div class="ledger-total">
+          <span id="visibleCount">0 entries shown</span>
+          <span>Net total <strong class="money" id="totalFiltered">₹0.00</strong></span>
+          <button type="button" id="clearAllBtn" class="text-action danger-text">Clear all</button>
+        </div>
+      </section>
+
+      <section class="below-grid" id="settings" aria-label="Budget and categories">
+        <article class="quiet-panel" aria-labelledby="budgetTitle">
+          <h2 id="budgetTitle">Monthly limit</h2>
+          <div class="budget-edit">
+            <div class="field">
+              <label for="budgetInput">Limit for this month (₹)</label>
+              <input type="number" id="budgetInput" inputmode="decimal" min="1" step="1" placeholder="e.g. 20000" />
+            </div>
+            <button type="button" id="budgetSaveBtn" class="secondary-action">Save limit</button>
+          </div>
+        </article>
+
+        <article class="quiet-panel" aria-labelledby="categoriesTitle">
+          <h2 id="categoriesTitle">Expense types</h2>
+          <form id="categoryForm" class="category-add" novalidate>
+            <input type="text" id="newCategory" maxlength="24" placeholder="New expense type" aria-label="New expense type" />
+            <button type="submit" class="secondary-action">Add</button>
+          </form>
+          <p id="categoryError" class="form-error" role="alert" hidden></p>
+          <ul id="categoryList" class="category-list"></ul>
+        </article>
+
+        <article class="quiet-panel" aria-labelledby="incomeCategoriesTitle">
+          <h2 id="incomeCategoriesTitle">Income sources</h2>
+          <form id="incomeCategoryForm" class="category-add" novalidate>
+            <input type="text" id="newIncomeCategory" maxlength="24" placeholder="New income source" aria-label="New income source" />
+            <button type="submit" class="secondary-action">Add</button>
+          </form>
+          <p id="incomeCategoryError" class="form-error" role="alert" hidden></p>
+          <ul id="incomeCategoryList" class="category-list"></ul>
+        </article>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      Saved in this browser on this device. Use Backup and Restore to move your ledger between devices.
+    </footer>
+  </div>
+
+  <button type="button" id="addBtn" class="fab" aria-label="Add transaction" aria-haspopup="dialog" title="Add transaction">+</button>
+
+  <div id="modalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h2 id="modalTitle">Add transaction</h2>
+        <button type="button" id="closeModalBtn" class="icon-action" aria-label="Close dialog">×</button>
+      </div>
+
+      <form id="expenseForm" novalidate>
+        <fieldset class="type-toggle">
+          <legend>Transaction type</legend>
+          <label class="type-option">
+            <input type="radio" name="txType" value="expense" checked />
+            <span>Expense</span>
+          </label>
+          <label class="type-option">
+            <input type="radio" name="txType" value="income" />
+            <span>Income</span>
+          </label>
+        </fieldset>
+
+        <div class="field">
+          <label for="amount">Amount (₹) <span class="required">*</span></label>
+          <div class="amount-input">
+            <span class="amount-prefix" aria-hidden="true">₹</span>
+            <input
+              type="number"
+              id="amount"
+              name="amount"
+              inputmode="decimal"
+              min="0.01"
+              step="0.01"
+              placeholder="0.00"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="category">Category <span class="required">*</span></label>
+          <select id="category" name="category" required></select>
+        </div>
+
+        <div class="field">
+          <label for="date">Date <span class="required">*</span></label>
+          <input type="date" id="date" name="date" required />
+        </div>
+
+        <div class="field">
+          <label for="note">Note</label>
+          <input type="text" id="note" name="note" maxlength="120" placeholder="What was it for?" />
+        </div>
+
+        <p id="formError" class="form-error" role="alert" hidden></p>
+
+        <div class="modal-actions">
+          <button type="button" id="cancelEditBtn" class="text-action hidden">Cancel edit</button>
+          <button type="submit" id="submitBtn" class="primary-action">Record expense</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
